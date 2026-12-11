@@ -1,0 +1,50 @@
+# One head of an MD-4 doser: a model file (jebao-md44.yaml) includes it once per head with its number,
+#   channel_1: !include {file: jebao-md4-channel.yaml, vars: {n: 1}}
+# The program of the head shows up as its own Home Assistant device: Enabled, Interval and the dose slots.
+# The slots are the main board's: a Time and a Volume entity for the first 'slots' of its 24 slots. The others dose too:
+# look at all of them once (slots: 24) before turning Enabled on.
+
+esphome:
+  devices:
+    - id: doser_channel_${n}_program
+      name: Jebao Doser Channel ${n} Program
+      relation: child
+
+jebao:
+  schedules:
+    - attribute: ${28 + n}
+      byte: ${13 + 96 * (n - 1)}
+      slots: 6
+      slot_name: Slot
+      device_id: doser_channel_${n}_program
+
+switch:
+  # manual run: pumps while on
+  - platform: jebao
+    bit: ${n}
+    name: Channel ${n}
+    icon: mdi:water-pump
+  - platform: jebao
+    bit: ${8 + n}
+    name: Enabled
+    icon: mdi:calendar-clock
+    device_id: doser_channel_${n}_program
+
+number:
+  # 0 = every day, N = skip N days
+  - platform: jebao
+    attribute: ${19 + n}
+    byte: ${3 + n}
+    name: Interval
+    icon: mdi:calendar-refresh
+    unit_of_measurement: d
+    entity_category: config
+    mode: box
+    min_value: 0
+    max_value: 30
+    device_id: doser_channel_${n}_program
+
+select:
+  - id: !extend calibration_channel
+    options:
+      ${n - 1}: Channel ${n}

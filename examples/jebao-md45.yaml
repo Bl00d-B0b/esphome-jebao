@@ -1,0 +1,14 @@
+# Jebao MD-4.5 smart doser (5 heads). Untested: no device was at hand.
+# Assumed: the same Wi-Fi board and Gizwits layout as the MD-4.4 (the two schemas differ in name and key only).
+# product_key is the Gizwits product key of the model, see jebao-md44.yaml.
+
+substitutions:
+  product_key: 5ab6019f2dbb4ae7a42b48d2b8ce0530
+
+packages:
+  doser: !include jebao-md4.yaml
+  channel_1: !include {file: jebao-md4-channel.yaml, vars: {n: 1}}
+  channel_2: !include {file: jebao-md4-channel.yaml, vars: {n: 2}}
+  channel_3: !include {file: jebao-md4-channel.yaml, vars: {n: 3}}
+  channel_4: !include {file: jebao-md4-channel.yaml, vars: {n: 4}}
+  channel_5: !include {file: jebao-md4-channel.yaml, vars: {n: 5}}

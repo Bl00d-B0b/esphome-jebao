@@ -1,0 +1,25 @@
+# Compile test: a pump hub alone, without time, Wi-Fi, API and entities
+esphome:
+  name: jebao-min-pump
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [jebao]
+
+logger:
+  baud_rate: 0
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 9600
+
+jebao:
+  status_fields: 8

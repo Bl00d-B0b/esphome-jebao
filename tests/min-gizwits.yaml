@@ -1,0 +1,29 @@
+# Compile test: a Gizwits hub alone, without time, Wi-Fi, API and entities
+esphome:
+  name: jebao-min-gizwits
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [jebao]
+
+logger:
+  baud_rate: 0
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 115200
+  rx_buffer_size: 1024
+
+jebao:
+  product_key: 1aa33c38ba9d4b78a9e7796705b2fad7
+  status_bytes: 792
+  writable_bytes: 789
+  writable_attributes: 39
