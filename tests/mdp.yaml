@@ -1,0 +1,70 @@
+# Compile test for model mdp (MDP return pump, F5 0A link): every entity key, the program package of the example;
+# not covered: mcu_watchdog action reset (needs a uart with TX break)
+esphome:
+  name: jebao-mdp
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [jebao]
+
+logger:
+  baud_rate: 0
+
+wifi:
+  ssid: ci
+  password: ci-password
+
+api:
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 9600
+
+jebao:
+  model: mdp
+  time_id: sntp_time
+  mcu_watchdog:
+    action: reboot
+
+switch:
+  - platform: jebao
+    power:
+      name: Power
+    feed:
+      name: Feed
+
+number:
+  - platform: jebao
+    speed:
+      name: Speed
+      mode: slider
+    feed_time:
+      name: Feed Time
+
+sensor:
+  - platform: jebao
+    error_code:
+      name: Error Code
+
+text_sensor:
+  - platform: jebao
+    model:
+      name: Model
+    error_message:
+      name: Error Message
+
+# the optional program package from the example (sub-device, all slots and auto entities)
+packages:
+  program: !include ../examples/jebao-mdp-program.yaml

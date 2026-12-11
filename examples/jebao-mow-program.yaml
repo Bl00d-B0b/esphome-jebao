@@ -1,0 +1,47 @@
+# Program for examples/jebao-mow.yaml, optional: include it as a package.
+# The day schedule (slots) runs on the ESP, as stock keeps it. Inside a slot the main board's program flag is set
+# with the slot's auto values; outside the slots the pump runs its manual settings.
+# Active, Mode, Flow, Frequency and Wave show the main board's program fields (read-only).
+# Everything here shows up as its own Home Assistant device, "Jebao Wavemaker Program".
+
+esphome:
+  devices:
+    - id: wavemaker_program
+      name: Jebao Wavemaker Program
+      relation: child  # ESPHome 2026.11+
+
+jebao:
+  program:
+    device_id: wavemaker_program
+    slot_name: Slot  # Slot 1, Slot 1 Start, ...
+    slots: 6
+
+switch:
+  - platform: jebao
+    program:
+      name: Enabled
+      device_id: wavemaker_program
+
+binary_sensor:
+  - platform: jebao
+    timer_on:
+      name: Active
+      device_id: wavemaker_program
+
+sensor:
+  - platform: jebao
+    auto_flow:
+      name: Flow
+      device_id: wavemaker_program
+    auto_frequency:
+      name: Frequency
+      device_id: wavemaker_program
+
+text_sensor:
+  - platform: jebao
+    auto_mode:
+      name: Mode
+      device_id: wavemaker_program
+    auto_wave:
+      name: Wave
+      device_id: wavemaker_program

@@ -1,0 +1,119 @@
+#pragma once
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "esphome/components/jebao/doser.h"
+#include "esphome/components/jebao/jebao.h"
+#include "esphome/components/text_sensor/text_sensor.h"
+
+namespace esphome::jebao {
+
+/// Model name the main board answers to command 03 ("MOW-22M"); "unknown" until a valid answer.
+class JebaoModelTextSensor final : public text_sensor::TextSensor, public Parented<JebaoHub> {
+ public:
+  void register_listener() {
+    this->publish_state("unknown");
+    this->parent_->add_on_model_callback([this](const std::string &model) { this->publish_state(model); });
+  }
+};
+
+/// One enum status field by name as the main board reports it; an unknown value as its number.
+class JebaoFieldTextSensor final : public text_sensor::TextSensor, public Parented<Jebao> {
+ public:
+  void set_field(uint8_t field, std::vector<const char *> names) {
+    this->field_ = field;
+    this->names_ = std::move(names);
+    this->parent_->add_on_status_callback([this](const StatusBlock &status) {
+      const uint8_t value = status[this->field_];
+      if (value < this->names_.size()) {
+        this->publish_state(this->names_[value]);
+        return;
+      }
+      char text[8];
+      snprintf(text, sizeof(text), "%u", value);
+      this->publish_state(text);
+    });
+  }
+
+ protected:
+  std::vector<const char *> names_;
+  uint8_t field_{0};
+};
+
+/// Error byte as text: OK, or the meaning of each set bit, comma separated ("Undervoltage, Locked rotor").
+class JebaoErrorTextSensor final : public text_sensor::TextSensor, public Parented<Jebao> {
+ public:
+  void register_listener() {
+    this->parent_->add_on_status_callback([this](const StatusBlock &status) {
+      static const char *const NAMES[] = {"Overcurrent",  "Overvoltage",  "Over-temperature",
+                                          "Undervoltage", "Locked rotor", "No load"};
+      const uint8_t error = status[this->parent_->get_error_field()];
+      if (error == 0) {
+        this->publish_state("OK");
+        return;
+      }
+      std::string text;
+      for (uint8_t bit = 0; bit < 6; bit++) {
+        if ((error & (1 << bit)) == 0)
+          continue;
+        if (!text.empty())
+          text += ", ";
+        text += NAMES[bit];
+      }
+      this->publish_state(text);
+    });
+  }
+};
+
+/// MD-4: the MCU clock, YMDData [year / 100, year % 100, month, day] and HMSData [0, hour, minute, second].
+class JebaoDoserClockTextSensor final : public text_sensor::TextSensor, public Parented<JebaoDoser> {
+ public:
+  void register_listener() {
+    this->parent_->add_on_status_callback([this](const DoserStatus &status) {
+      const uint8_t *ymd = &status[DOSER_BYTE_YMD];
+      const uint8_t *hms = &status[DOSER_BYTE_HMS];
+      bool zero = true;
+      for (size_t i = 0; i < 8; i++)
+        zero &= status[DOSER_BYTE_YMD + i] == 0;
+      if (zero) {
+        this->publish_state("not set");
+        return;
+      }
+      char text[32];
+      snprintf(text, sizeof(text), "%02u%02u-%02u-%02u %02u:%02u:%02u", ymd[0], ymd[1], ymd[2], ymd[3], hms[1], hms[2],
+               hms[3]);
+      this->publish_state(text);
+    });
+  }
+};
+
+/// MD-4: dosing times of one channel by time of day, e.g. "08:00 1ml, 20:30 300ml"; "none" without a dose.
+class JebaoDoserScheduleTextSensor final : public text_sensor::TextSensor, public Parented<JebaoDoser> {
+ public:
+  void set_channel(uint8_t channel) {
+    this->channel_ = channel;
+    this->parent_->add_on_status_callback([this](const DoserStatus &) {
+      std::string text;
+      for (const auto &dose : this->parent_->get_schedule(this->channel_)) {
+        char item[24];
+        snprintf(item, sizeof(item), "%s%02u:%02u %uml", text.empty() ? "" : ", ", dose.hour, dose.minute, dose.ml);
+        // Home Assistant keeps 255 characters of a state
+        if (text.size() + strlen(item) > 250) {
+          text += ", ...";
+          break;
+        }
+        text += item;
+      }
+      this->publish_state(text.empty() ? "none" : text);
+    });
+  }
+
+ protected:
+  uint8_t channel_{1};
+};
+
+}  // namespace esphome::jebao

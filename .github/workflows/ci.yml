@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    # weekly, to catch ESPHome changes that break the component
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check components
+      - run: ruff format --check components
+
+  compile:
+    name: ${{ matrix.config }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - examples/jebao-mow.yaml
+          - examples/jebao-mdp.yaml
+          - examples/jebao-md4.yaml
+          - tests/mow.yaml
+          - tests/mdp.yaml
+          - tests/md4.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: |
+          pip install esphome
+          esphome version
+      - name: Use the checked-out component
+        run: |
+          cat > examples/secrets.yaml <<'EOF'
+          api_key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          wifi_ssid: ci
+          wifi_password: ci-password
+          EOF
+          sed -i 's|source: github://Bl00d-B0b/esphome-jebao@.*|source:\n      type: local\n      path: ../components|' examples/*.yaml
+      - name: Validate
+        run: esphome config ${{ matrix.config }} > /dev/null
+      - name: Compile
+        run: esphome compile ${{ matrix.config }}
