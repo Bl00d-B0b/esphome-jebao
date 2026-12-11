@@ -1,0 +1,130 @@
+# Compile test for a Gizwits hub (MD-4 doser): every entity type and the channel package of the example
+esphome:
+  name: jebao-md4
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [jebao]
+
+logger:
+  baud_rate: 0
+
+wifi:
+  ssid: ci
+  password: ci-password
+
+api:
+
+time:
+  - platform: sntp
+    id: sntp_time
+    on_time_sync:
+      - jebao.sync_clock: doser
+    on_time:
+      - cron: '0 5 4 * * *'
+        then:
+          - jebao.sync_clock: doser
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 115200
+  rx_buffer_size: 2048
+
+jebao:
+  id: doser
+  product_key: 1aa33c38ba9d4b78a9e7796705b2fad7
+  status_bytes: 792
+  writable_bytes: 789
+  writable_attributes: 39
+  bit_bytes: 3
+  time_id: sntp_time
+  mcu_clock:
+    date:
+      attribute: 37
+      byte: 781
+    time:
+      attribute: 38
+      byte: 785
+  mcu_watchdog:
+    action: reset
+    missed_polls: 6
+    reset_time: 500ms
+
+switch:
+  - platform: jebao
+    bit: 0
+    name: Power
+    icon: mdi:power
+  - platform: jebao
+    bit: 17
+    name: Calibration Run
+    icon: mdi:tune-vertical
+    entity_category: config
+
+number:
+  - platform: jebao
+    attribute: 28
+    byte: 12
+    name: Calibration Volume
+    icon: mdi:beaker-outline
+    unit_of_measurement: mL
+    entity_category: config
+    mode: box
+    min_value: 10
+    max_value: 100
+
+select:
+  - platform: jebao
+    id: calibration_channel
+    bit: 18
+    width: 3
+    name: Calibration Channel
+    icon: mdi:tune-vertical
+    entity_category: config
+
+sensor:
+  - platform: jebao
+    byte: 789
+    name: Calibration Duration
+    icon: mdi:timer-outline
+    unit_of_measurement: s
+    state_class: measurement
+
+binary_sensor:
+  - platform: jebao
+    byte: 790
+    bitmask: 1
+    name: Open Circuit
+    device_class: problem
+    entity_category: diagnostic
+
+text_sensor:
+  - platform: jebao
+    model:
+      name: Model
+    clock:
+      name: Doser Clock
+
+event:
+  - platform: jebao
+    wifi_key:
+      name: Wi-Fi Key
+
+button:
+  - platform: jebao
+    sync_clock:
+      name: Sync Clock
+
+packages:
+  channel_1: !include {file: ../examples/jebao-md4-channel.yaml, vars: {n: 1}}
+  channel_2: !include {file: ../examples/jebao-md4-channel.yaml, vars: {n: 2}}
+  channel_3: !include {file: ../examples/jebao-md4-channel.yaml, vars: {n: 3}}
+  channel_4: !include {file: ../examples/jebao-md4-channel.yaml, vars: {n: 4}}

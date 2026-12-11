@@ -1,0 +1,125 @@
+# Jebao MD-4 smart dosers, the part every model shares. Not a device on its own: a model file (jebao-md44.yaml,
+# jebao-md45.yaml) includes it, sets 'product_key' and includes jebao-md4-channel.yaml once per head.
+# The same Wi-Fi board as the MOW / MDP pumps: DOIT ESPC3-20-N4 module (ESP32-C3, 4 MB).
+# GPIO21 TX / GPIO20 RX = main board link (Gizwits serial protocol v4, 115200 8N1).
+
+esphome:
+  name: jebao-doser
+  friendly_name: Jebao Doser
+
+esp32:
+  board: esp32-c3-devkitm-1
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+
+external_components:
+  - source: github://Bl00d-B0b/esphome-jebao@main
+    components: [jebao]
+
+# GPIO20/21 are the main board link: no serial log
+logger:
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+time:
+  - platform: sntp
+    id: sntp_time
+    on_time_sync:
+      - jebao.sync_clock: doser
+    on_time:
+      - cron: '0 5 4 * * *'
+        then:
+          - jebao.sync_clock: doser
+
+# Gizwits serial protocol v4 to the MD-4 main board
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 115200
+  rx_buffer_size: 2048  # a status frame is about 800 bytes
+
+jebao:
+  id: doser
+  product_key: ${product_key}  # the key the main board reports; with another key every write is blocked
+  status_bytes: 792
+  writable_bytes: 789  # bytes 0-788 go into a write
+  writable_attributes: 39  # datapoints 0-38, one write flag each
+  bit_bytes: 3  # the bool and enum datapoints, bytes 0-2
+  time_id: sntp_time  # time requests and the clock sync
+  mcu_clock:
+    date:
+      attribute: 37
+      byte: 781
+    time:
+      attribute: 38
+      byte: 785
+
+switch:
+  - platform: jebao
+    bit: 0
+    name: Power
+    icon: mdi:power
+  # pumps on the calibration channel until switched off: never automate
+  - platform: jebao
+    bit: 17
+    name: Calibration Run
+    icon: mdi:tune-vertical
+    entity_category: config
+
+number:
+  - platform: jebao
+    attribute: 28
+    byte: 12
+    name: Calibration Volume
+    icon: mdi:beaker-outline
+    unit_of_measurement: mL
+    entity_category: config
+    mode: box
+    min_value: 10
+    max_value: 100
+
+# each head adds its own option
+select:
+  - platform: jebao
+    id: calibration_channel
+    bit: 18
+    width: 3
+    name: Calibration Channel
+    icon: mdi:tune-vertical
+    entity_category: config
+
+sensor:
+  - platform: jebao
+    byte: 789
+    name: Calibration Duration
+    icon: mdi:timer-outline
+    unit_of_measurement: s
+    state_class: measurement
+
+binary_sensor:
+  - platform: jebao
+    byte: 790
+    bitmask: 1
+    name: Open Circuit
+    device_class: problem
+    entity_category: diagnostic
+
+text_sensor:
+  - platform: jebao
+    model:
+      name: Model
+    clock:
+      name: Doser Clock

@@ -1,0 +1,105 @@
+# Program for examples/jebao-mow.yaml, optional: include it as a package.
+# The day schedule (slots) runs on the ESP, as stock keeps it. Inside a slot the main board's program flag is set
+# with the slot's mode, flow, frequency and wave; outside the slots the pump runs its manual settings.
+# Active, Mode, Flow, Frequency and Wave show the main board's program fields (read-only).
+# Everything here shows up as its own Home Assistant device, "Jebao Wavemaker Program".
+
+esphome:
+  devices:
+    - id: wavemaker_program
+      name: Jebao Wavemaker Program
+      relation: child
+
+jebao:
+  # the main board's program flag
+  program_field: 10
+  program:
+    device_id: wavemaker_program
+    slot_name: Slot  # Slot 1, Slot 1 Start, ...
+    slots: 6
+    mode:
+      field: 11
+      initial_option: Classic
+      options: &program_modes
+        0: Stop
+        1: Classic
+        2: Sine
+        3: Random
+        4: Constant
+        5: Feed
+    values:
+      - name: Flow
+        field: 12
+        min_value: 30
+        max_value: 100
+        initial_value: 100
+        unit_of_measurement: "%"
+        icon: mdi:pump
+        # as stock: a Stop slot sends 0, a Feed slot the feed minutes (field 5)
+        overrides:
+          - mode: Stop
+            value: 0
+          - mode: Feed
+            field: 5
+      - name: Frequency
+        field: 13
+        min_value: 5
+        max_value: 100
+        initial_value: 50
+        unit_of_measurement: "%"
+        icon: mdi:sine-wave
+      - name: Wave
+        field: 14
+        icon: mdi:waves
+        options: &program_waves
+          0: Pulse
+          1: Cross-flow
+
+switch:
+  # runs the slots; kept on the ESP
+  - platform: jebao
+    program:
+      name: Enabled
+      device_id: wavemaker_program
+
+binary_sensor:
+  - platform: jebao
+    name: Active
+    field: 10
+    icon: mdi:calendar-clock
+    entity_category: diagnostic
+    device_id: wavemaker_program
+
+sensor:
+  - platform: jebao
+    name: Flow
+    field: 12
+    unit_of_measurement: "%"
+    icon: mdi:pump
+    state_class: measurement
+    entity_category: diagnostic
+    device_id: wavemaker_program
+  - platform: jebao
+    name: Frequency
+    field: 13
+    unit_of_measurement: "%"
+    icon: mdi:sine-wave
+    state_class: measurement
+    entity_category: diagnostic
+    device_id: wavemaker_program
+
+text_sensor:
+  - platform: jebao
+    name: Mode
+    field: 11
+    icon: mdi:calendar-clock
+    entity_category: diagnostic
+    device_id: wavemaker_program
+    options: *program_modes
+  - platform: jebao
+    name: Wave
+    field: 14
+    icon: mdi:calendar-clock
+    entity_category: diagnostic
+    device_id: wavemaker_program
+    options: *program_waves

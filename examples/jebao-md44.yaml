@@ -1,0 +1,13 @@
+# Jebao MD-4.4 smart doser (4 heads).
+# product_key is the Gizwits product key of the model: the main board reports it at the handshake
+# (log line "MCU link up: <key> ...") and it names the model's schema, see docs/schemas.
+
+substitutions:
+  product_key: 1aa33c38ba9d4b78a9e7796705b2fad7
+
+packages:
+  doser: !include jebao-md4.yaml
+  channel_1: !include {file: jebao-md4-channel.yaml, vars: {n: 1}}
+  channel_2: !include {file: jebao-md4-channel.yaml, vars: {n: 2}}
+  channel_3: !include {file: jebao-md4-channel.yaml, vars: {n: 3}}
+  channel_4: !include {file: jebao-md4-channel.yaml, vars: {n: 4}}

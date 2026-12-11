@@ -1,0 +1,72 @@
+# Program for examples/jebao-mdp.yaml, optional: include it as a package.
+# The day schedule (slots) runs on the ESP, as stock keeps it. Inside a slot the main board's program flag (TimerON)
+# is set with the slot's mode and gears; outside the slots the pump runs its manual speed.
+# Active, Mode and Gears show the main board's program fields (read-only).
+# Everything here shows up as its own Home Assistant device, "Jebao Return Pump Program".
+
+esphome:
+  devices:
+    - id: return_pump_program
+      name: Jebao Return Pump Program
+      relation: child
+
+jebao:
+  program:
+    device_id: return_pump_program
+    slot_name: Slot  # Slot 1, Slot 1 Start, ...
+    slots: 6
+    mode:
+      field: 7
+      initial_option: Auto
+      options: &program_modes
+        0: Stop
+        1: Auto
+        2: Feed
+    values:
+      - name: Gears
+        field: 8
+        min_value: 30
+        max_value: 100
+        initial_value: 66
+        unit_of_measurement: "%"
+        icon: mdi:pump
+        # as stock: the gears go out only with Auto
+        overrides:
+          - mode: Stop
+            value: 0
+          - mode: Feed
+            value: 0
+
+switch:
+  # runs the slots; kept on the ESP
+  - platform: jebao
+    program:
+      name: Enabled
+      device_id: return_pump_program
+
+binary_sensor:
+  - platform: jebao
+    name: Active
+    field: 6
+    icon: mdi:calendar-clock
+    entity_category: diagnostic
+    device_id: return_pump_program
+
+sensor:
+  - platform: jebao
+    name: Gears
+    field: 8
+    unit_of_measurement: "%"
+    icon: mdi:pump
+    state_class: measurement
+    entity_category: diagnostic
+    device_id: return_pump_program
+
+text_sensor:
+  - platform: jebao
+    name: Mode
+    field: 7
+    icon: mdi:calendar-clock
+    entity_category: diagnostic
+    device_id: return_pump_program
+    options: *program_modes

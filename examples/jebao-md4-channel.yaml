@@ -1,0 +1,65 @@
+# One head of an MD-4 doser: a model file (jebao-md44.yaml) includes it once per head with its number,
+#   channel_1: !include {file: jebao-md4-channel.yaml, vars: {n: 1}}
+# The head shows up as its own Home Assistant device with its schedule switch, interval and dose slots.
+# The slots are the main board's: a Time and a Volume entity for the first 'slots' of its 24 slots.
+
+esphome:
+  devices:
+    - id: doser_channel_${n}
+      name: Jebao Doser Channel ${n}
+      relation: child
+
+jebao:
+  schedules:
+    - attribute: ${28 + n}
+      byte: ${13 + 96 * (n - 1)}
+      slots: 6
+      slot_name: Dose
+      device_id: doser_channel_${n}
+
+switch:
+  # manual mode: pumps while on
+  - platform: jebao
+    bit: ${n}
+    name: Channel ${n} Manual
+    icon: mdi:water-pump
+  - platform: jebao
+    bit: ${8 + n}
+    name: Schedule
+    icon: mdi:calendar-clock
+    entity_category: config
+    device_id: doser_channel_${n}
+
+number:
+  # 0 = every day, N = skip N days
+  - platform: jebao
+    attribute: ${19 + n}
+    byte: ${3 + n}
+    name: Interval
+    icon: mdi:calendar-refresh
+    unit_of_measurement: d
+    entity_category: config
+    mode: box
+    min_value: 0
+    max_value: 30
+    device_id: doser_channel_${n}
+
+select:
+  - id: !extend calibration_channel
+    options:
+      ${n - 1}: Channel ${n}
+
+sensor:
+  # the volumes of the schedule added up, computed on the ESP
+  - platform: jebao
+    schedule_byte: ${13 + 96 * (n - 1)}
+    name: Daily Volume
+    icon: mdi:cup-water
+    state_class: measurement
+    device_id: doser_channel_${n}
+
+text_sensor:
+  - platform: jebao
+    schedule_byte: ${13 + 96 * (n - 1)}
+    name: Schedule Times
+    device_id: doser_channel_${n}

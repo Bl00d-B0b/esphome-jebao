@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    # weekly, to catch ESPHome changes that break the component
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check components tools
+      - run: ruff format --check components tools
+      - name: Draft a config from each doser schema
+        run: |
+          for key in 1aa33c38ba9d4b78a9e7796705b2fad7 5ab6019f2dbb4ae7a42b48d2b8ce0530; do
+            python tools/gizwits_schema_to_yaml.py docs/schemas/$key.json -o /tmp/$key.yaml
+          done
+
+  frame-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -o frame_test tests/frame_test.cpp
+      - run: ./frame_test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror -o gizwits_test tests/gizwits_test.cpp
+      - run: ./gizwits_test
+
+  compile:
+    name: ${{ matrix.config }} ${{ matrix.esphome }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - examples/jebao-mow.yaml
+          - examples/jebao-mdp.yaml
+          - examples/jebao-md44.yaml
+          - examples/jebao-md45.yaml
+          - tests/mow.yaml
+          - tests/mdp.yaml
+          - tests/md4.yaml
+        esphome: [""]
+        include:
+          # oldest supported version
+          - config: examples/jebao-mow.yaml
+            esphome: ==2026.12.0
+          - config: examples/jebao-mdp.yaml
+            esphome: ==2026.12.0
+          - config: examples/jebao-md44.yaml
+            esphome: ==2026.12.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: |
+          pip install esphome${{ matrix.esphome }}
+          esphome version
+      - name: Use the checked-out component
+        run: |
+          cat > examples/secrets.yaml <<'EOF'
+          api_key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          wifi_ssid: ci
+          wifi_password: ci-password
+          EOF
+          sed -i 's|source: github://Bl00d-B0b/esphome-jebao@.*|source:\n      type: local\n      path: ../components|' examples/*.yaml
+      - name: Validate
+        run: esphome config ${{ matrix.config }} > /dev/null
+      - name: Compile
+        run: esphome compile ${{ matrix.config }}
