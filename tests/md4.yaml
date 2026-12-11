@@ -1,0 +1,95 @@
+# Compile test for model md4 (MD-4 doser, Gizwits serial protocol): every entity type, channel 1 of the
+# per-channel keys (the full 4-channel set is in examples/jebao-md4.yaml)
+esphome:
+  name: jebao-md4
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [jebao]
+
+logger:
+  baud_rate: 0
+
+wifi:
+  ssid: ci
+  password: ci-password
+
+api:
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 115200
+  rx_buffer_size: 2048
+
+jebao:
+  model: md4
+  time_id: sntp_time
+  channels: 4
+
+switch:
+  - platform: jebao
+    power:
+      name: Power
+    channel_1:
+      name: Channel 1 Manual
+      disabled_by_default: true
+    schedule_1:
+      name: Channel 1 Schedule
+    calibration_run:
+      name: Calibration Run
+      disabled_by_default: true
+
+number:
+  - platform: jebao
+    interval_1:
+      name: Channel 1 Interval
+    calibration_volume:
+      name: Calibration Volume
+
+select:
+  - platform: jebao
+    calibration_channel:
+      name: Calibration Channel
+
+sensor:
+  - platform: jebao
+    last_calibration_duration:
+      name: Last Calibration Duration
+    daily_volume_1:
+      name: Channel 1 Daily Volume
+
+binary_sensor:
+  - platform: jebao
+    open_circuit:
+      name: Open Circuit
+
+text_sensor:
+  - platform: jebao
+    model:
+      name: Model
+    clock:
+      name: Doser Clock
+    schedule_times_1:
+      name: Channel 1 Schedule Times
+
+event:
+  - platform: jebao
+    wifi_key:
+      name: Wi-Fi Key
+
+button:
+  - platform: jebao
+    sync_clock:
+      name: Sync Clock

@@ -1,0 +1,143 @@
+# Compile test for the MOW wavemaker (F5 0A link): the entities and the program package of the example;
+# mcu_watchdog action reset (ESPHome 2026.12.0+)
+esphome:
+  name: jebao-mow
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [jebao]
+
+logger:
+  baud_rate: 0
+
+wifi:
+  ssid: ci
+  password: ci-password
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 9600
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+jebao:
+  # the status carries 14 fields; field 8 is read-only and not in the set frame
+  status_fields: 14
+  error_field: 8
+  time_id: sntp_time
+  # time frame: byte 1 = Wi-Fi (3 on the router, 2 not), byte 3 = 1 while Home Assistant is connected
+  clock:
+    wifi_byte: 1
+    api_byte: 3
+  # no status for 6 polls (~9 s): reboot the ESP
+  mcu_watchdog:
+    action: reset
+    missed_polls: 6
+    reset_time: 500ms
+
+switch:
+  - platform: jebao
+    name: Power
+    field: 1
+    icon: mdi:power
+  # feed pause for the feed time; the main board times it and turns it off
+  - platform: jebao
+    name: Feed
+    field: 9
+    icon: mdi:fish
+
+select:
+  - platform: jebao
+    name: Mode
+    field: 2
+    icon: mdi:sine-wave
+    options:
+      0: Classic
+      1: Sine
+      2: Random
+      3: Constant
+  # used in Classic; the main board picks Cross-flow when Classic is entered
+  - platform: jebao
+    name: Wave
+    field: 7
+    icon: mdi:waves
+    options:
+      0: Pulse
+      1: Cross-flow
+  - platform: jebao
+    name: Linkage
+    field: 6
+    icon: mdi:link-variant
+    entity_category: config
+    options:
+      0: Independent
+      1: Master
+      2: Slave
+
+number:
+  # the pump does not run below 30 %
+  - platform: jebao
+    name: Flow
+    field: 3
+    min_value: 30
+    max_value: 100
+    unit_of_measurement: "%"
+    icon: mdi:pump
+  # wave speed; the main board ignores values below 5 %
+  - platform: jebao
+    name: Frequency
+    field: 4
+    min_value: 5
+    max_value: 100
+    unit_of_measurement: "%"
+    icon: mdi:sine-wave
+  - platform: jebao
+    name: Feed Time
+    field: 5
+    min_value: 1
+    max_value: 60
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+    entity_category: config
+    mode: box
+
+sensor:
+  # the error byte as the main board reports it (0 = no error)
+  - platform: jebao
+    name: Error Code
+    field: 8
+    icon: mdi:alert
+    state_class: measurement
+    entity_category: diagnostic
+
+text_sensor:
+  # the model name the main board reports
+  - platform: jebao
+    model:
+      name: Model
+  - platform: jebao
+    name: Error Message
+    field: 8
+    icon: mdi:alert-circle
+    entity_category: diagnostic
+    bits:
+      0: Overcurrent
+      1: Overvoltage
+      2: Over-temperature
+      3: Undervoltage
+      4: Locked rotor
+      5: No load
+
+# the optional program package from the example (sub-device, all slots and auto entities)
+packages:
+  program: !include ../examples/jebao-mow-program.yaml

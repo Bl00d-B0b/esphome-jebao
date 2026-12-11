@@ -1,0 +1,47 @@
+#pragma once
+
+#include <cmath>
+
+#include "esphome/components/jebao/doser.h"
+#include "esphome/components/jebao/jebao.h"
+#include "esphome/components/number/number.h"
+
+namespace esphome::jebao {
+
+/// One byte field. The state follows the main board's status, not the command.
+class JebaoNumber final : public number::Number, public Parented<Jebao> {
+ public:
+  void set_field(uint8_t field) {
+    this->field_ = field;
+    this->parent_->add_on_status_callback(
+        [this](const StatusBlock &status) { this->publish_state(status[this->field_]); });
+  }
+
+ protected:
+  void control(float value) override {
+    this->parent_->set_field(this->field_, static_cast<uint8_t>(std::lround(value)));
+  }
+
+  uint8_t field_{0};
+};
+
+/// MD-4: one uint8 attribute.
+class JebaoDoserNumber final : public number::Number, public Parented<JebaoDoser> {
+ public:
+  void set_attr(uint8_t attr, uint16_t offset) {
+    this->attr_ = attr;
+    this->offset_ = offset;
+    this->parent_->add_on_status_callback(
+        [this](const DoserStatus &status) { this->publish_state(status[this->offset_]); });
+  }
+
+ protected:
+  void control(float value) override {
+    this->parent_->write_value(this->attr_, this->offset_, static_cast<uint8_t>(std::lround(value)));
+  }
+
+  uint16_t offset_{0};
+  uint8_t attr_{0};
+};
+
+}  // namespace esphome::jebao

@@ -1,0 +1,143 @@
+# Jebao MD-4 smart doser (built for the MD-4.4, 4 heads), the same Wi-Fi board as the MOW / MDP pumps:
+# DOIT ESPC3-20-N4 module (ESP32-C3, 4 MB). GPIO21 TX / GPIO20 RX = main board link
+# (Gizwits serial protocol v4, 115200 8N1).
+# Not tested on a device.
+
+esphome:
+  name: jebao-doser
+  friendly_name: Jebao Doser
+
+esp32:
+  board: esp32-c3-devkitm-1
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+
+external_components:
+  - source: github://Bl00d-B0b/esphome-jebao@main
+    components: [jebao]
+
+# GPIO20/21 are the main board link: no serial log
+logger:
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+# Gizwits serial protocol v4 to the MD-4 main board
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 115200
+  rx_buffer_size: 2048  # a status frame is about 800 bytes
+
+jebao:
+  model: md4
+  time_id: sntp_time  # time requests and the clock sync
+  channels: 4
+
+switch:
+  - platform: jebao
+    power:
+      name: Power
+    schedule_1:
+      name: Channel 1 Schedule
+    schedule_2:
+      name: Channel 2 Schedule
+    schedule_3:
+      name: Channel 3 Schedule
+    schedule_4:
+      name: Channel 4 Schedule
+    # manual mode: pumps while on
+    channel_1:
+      name: Channel 1 Manual
+      disabled_by_default: true
+    channel_2:
+      name: Channel 2 Manual
+      disabled_by_default: true
+    channel_3:
+      name: Channel 3 Manual
+      disabled_by_default: true
+    channel_4:
+      name: Channel 4 Manual
+      disabled_by_default: true
+    # pumps until switched off: never automate
+    calibration_run:
+      name: Calibration Run
+      disabled_by_default: true
+
+number:
+  - platform: jebao
+    # 0 = every day, N = skip N days
+    interval_1:
+      name: Channel 1 Interval
+    interval_2:
+      name: Channel 2 Interval
+    interval_3:
+      name: Channel 3 Interval
+    interval_4:
+      name: Channel 4 Interval
+    calibration_volume:
+      name: Calibration Volume
+
+select:
+  - platform: jebao
+    calibration_channel:
+      name: Calibration Channel
+
+sensor:
+  - platform: jebao
+    daily_volume_1:
+      name: Channel 1 Daily Volume
+    daily_volume_2:
+      name: Channel 2 Daily Volume
+    daily_volume_3:
+      name: Channel 3 Daily Volume
+    daily_volume_4:
+      name: Channel 4 Daily Volume
+    last_calibration_duration:
+      name: Last Calibration Duration
+
+binary_sensor:
+  - platform: jebao
+    open_circuit:
+      name: Open Circuit
+
+text_sensor:
+  - platform: jebao
+    model:
+      name: Model
+    clock:
+      name: Doser Clock
+    schedule_times_1:
+      name: Channel 1 Schedule Times
+    schedule_times_2:
+      name: Channel 2 Schedule Times
+    schedule_times_3:
+      name: Channel 3 Schedule Times
+    schedule_times_4:
+      name: Channel 4 Schedule Times
+
+button:
+  - platform: jebao
+    sync_clock:
+      name: Sync Clock
+
+event:
+  - platform: jebao
+    wifi_key:
+      name: Wi-Fi Key

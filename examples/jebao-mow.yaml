@@ -1,0 +1,204 @@
+# Jebao MOW "Smart 2.0" wavemaker (tested on the MOW-22M), Wi-Fi board with a DOIT ESPC3-20-N4 module (ESP32-C3, 4 MB).
+# GPIO21 TX / GPIO20 RX = main board link; GPIO6 = Wi-Fi button (also read by the main board, which switches
+# linkage with it); GPIO5 / GPIO7 = LCD Wi-Fi / AP icon lines (J1 R / G, active low);
+# DS1302 RTC with coin cell: CE GPIO1, SCLK GPIO10, I/O GPIO19.
+
+esphome:
+  name: jebao-wavemaker
+  friendly_name: Jebao Wavemaker
+  # set the system clock from the RTC right after its setup, before Wi-Fi is up
+  on_boot:
+    priority: 600
+    then:
+      - ds1302.read_time: rtc
+
+esp32:
+  board: esp32-c3-devkitm-1
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+
+external_components:
+  - source: github://Bl00d-B0b/esphome-jebao@main
+    components: [jebao]
+  # DS1302 RTC; fork of trombik/esphome-component-ds1302 that builds on current ESPHome
+  - source: github://joaopedros2/esphome-component-ds1302@main
+    components: [ds1302]
+
+# GPIO20/21 are the main board link, GPIO19 (USB D+) drives the RTC: no serial log. The validation warning that
+# GPIO19 is used by USB-Serial-JTAG is expected.
+logger:
+  baud_rate: 0
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# The RTC holds UTC; every NTP sync writes it. The stock firmware left China time (UTC+8) in it.
+time:
+  - platform: ds1302
+    id: rtc
+    cs_pin: GPIO1
+    clk_pin: GPIO10
+    dio_pin: GPIO19
+    update_interval: never
+  - platform: sntp
+    id: sntp_time
+    on_time_sync:
+      - ds1302.write_time:
+          id: rtc
+
+uart:
+  tx_pin: GPIO21
+  rx_pin: GPIO20
+  baud_rate: 9600
+
+# The main board's status frame is described here: a field is the index of a data byte in it (docs/devices/mow.md).
+jebao:
+  # the status carries 14 fields; field 8 is read-only and not in the set frame
+  status_fields: 14
+  error_field: 8
+  time_id: sntp_time
+  # time frame: byte 1 = Wi-Fi (3 on the router, 2 not), byte 3 = 1 while Home Assistant is connected
+  clock:
+    wifi_byte: 1
+    api_byte: 3
+  # no status for 6 polls (~9 s): reboot the ESP
+  mcu_watchdog:
+    action: reboot
+    missed_polls: 6
+
+# LCD Wi-Fi icon as ESPHome status LED, reversed: shown = OK, slow blink = warning, fast blink = error
+# (not inverted on purpose: status LED "off" = pin low = icon shown)
+status_led:
+  pin: GPIO5
+
+# LCD AP icon, held off (pin high, not floating)
+output:
+  - platform: gpio
+    id: lcd_ap_icon
+    pin:
+      number: GPIO7
+      inverted: true
+
+switch:
+  - platform: jebao
+    name: Power
+    field: 1
+    icon: mdi:power
+  # feed pause for the feed time; the main board times it and turns it off
+  - platform: jebao
+    name: Feed
+    field: 9
+    icon: mdi:fish
+
+select:
+  - platform: jebao
+    name: Mode
+    field: 2
+    icon: mdi:sine-wave
+    options:
+      0: Classic
+      1: Sine
+      2: Random
+      3: Constant
+  # used in Classic; the main board picks Cross-flow when Classic is entered
+  - platform: jebao
+    name: Wave
+    field: 7
+    icon: mdi:waves
+    options:
+      0: Pulse
+      1: Cross-flow
+  - platform: jebao
+    name: Linkage
+    field: 6
+    icon: mdi:link-variant
+    entity_category: config
+    options:
+      0: Independent
+      1: Master
+      2: Slave
+
+number:
+  # the pump does not run below 30 %
+  - platform: jebao
+    name: Flow
+    field: 3
+    min_value: 30
+    max_value: 100
+    unit_of_measurement: "%"
+    icon: mdi:pump
+  # wave speed; the main board ignores values below 5 %
+  - platform: jebao
+    name: Frequency
+    field: 4
+    min_value: 5
+    max_value: 100
+    unit_of_measurement: "%"
+    icon: mdi:sine-wave
+  - platform: jebao
+    name: Feed Time
+    field: 5
+    min_value: 1
+    max_value: 60
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+    entity_category: config
+    mode: box
+
+binary_sensor:
+  - platform: gpio
+    name: Wi-Fi Button
+    icon: mdi:wifi
+    entity_category: diagnostic
+    disabled_by_default: true
+    pin:
+      number: GPIO6
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on_off: 20ms
+
+sensor:
+  # the error byte as the main board reports it (0 = no error)
+  - platform: jebao
+    name: Error Code
+    field: 8
+    icon: mdi:alert
+    state_class: measurement
+    entity_category: diagnostic
+
+text_sensor:
+  # the model name the main board reports
+  - platform: jebao
+    model:
+      name: Model
+  - platform: jebao
+    name: Error Message
+    field: 8
+    icon: mdi:alert-circle
+    entity_category: diagnostic
+    bits:
+      0: Overcurrent
+      1: Overvoltage
+      2: Over-temperature
+      3: Undervoltage
+      4: Locked rotor
+      5: No load
+
+# Optional: program mode (Enabled switch, auto values, day schedule) on its own Home Assistant device.
+# Home Assistant can schedule the pump without it.
+# packages:
+#   program: !include jebao-mow-program.yaml
